@@ -23,6 +23,19 @@ the bottom, at the top or upright at one of the sides. It can hide by itself, al
 touch the edge of the screen and it comes out from under the pointer, spreading to both sides. If you like, it also comes out
 when a program wants you.
 
+The **GitHub** island shows the contribution calendar by default. Enter a user name under *Settings → Weather and
+accounts* and switch on *Project activity* to see public stars and pull requests from others. A separate tab shows
+your pushes. Click a row to open its stargazers, pull request or commit range. The first check is quiet. After that
+the dot on the island marks unread activity. A failed check leaves the last results in place.
+
+With the island on the bar, Smooth checks every five minutes. It samples the 100 most recently updated public
+repositories, up to 100 recent pull requests and the latest 100 public events. GitHub can delay events and limit
+requests. Star checks are spread across polls, using the last page of stargazers for each project. A count with
+**≥** is a lower bound. The list shows recent activity and can miss older events on busy accounts.
+
+Project activity needs no sign-in. The public results and their read state stay in `github-activity.json` on this
+computer. Switching accounts or turning the option off clears the saved list.
+
 Hover over a player on the bar to play, pause or skip tracks from its window preview. Smooth shows the controls the
 player offers to Windows when it can match the app to a single media session. Turn off *Settings → Home panel → Music*
 to hide these controls.
@@ -230,6 +243,7 @@ else talks to the network only once you switch it on:
 | GitHub activity | your public contributions page, once you enter a user name |
 | Calendars | the `.ics` addresses you add |
 | Lyrics | title and artist of each song you play, once, to [LRCLIB](https://lrclib.net) |
+| Project activity | public repositories, stars, pull requests and events from the GitHub API for the user name you enter, while the option and island are on |
 | AI plan limits | the `https://` addresses you add, if any; Claude Code and Codex ask their own makers when you let Smooth start them |
 
 Login codes are found by looking at notifications on your computer, stay there, and are never written to the disk unless you
