@@ -459,6 +459,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "search.places",
             "search.all_apps",
             "search.apps_as",
+            "search.recent_first",
             "search.folders",
             "bar.start_button",
         ],
