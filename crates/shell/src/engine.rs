@@ -327,13 +327,22 @@ mod tests {
         let Reply::Loaded(Some(lib)) = scan(None) else { panic!("No library") };
 
         assert!(!lib.stamp.displays.is_empty());
+        let first = lib.papers.first().expect("at least one installed project");
         let mut locations = HashSet::new();
         for screen in &lib.stamp.displays {
+            if !lib.connected(screen.id) {
+                assert!(lib.current(screen.id).is_none());
+                assert!(arguments(&Control::Choose(first.key.clone()), &lib, screen.id).is_none());
+                assert!(arguments(&Control::Next, &lib, screen.id).is_none());
+                continue;
+            }
             let paper = lib.current(screen.id).unwrap();
             let args = arguments(&Control::Choose(paper.key.clone()), &lib, screen.id).unwrap();
+            assert_eq!(arguments(&Control::Next, &lib, screen.id).unwrap()[3], args[5]);
             assert!(locations.insert(args[5].clone()));
         }
-        println!("{} display routes resolved, {} projects read", locations.len(), lib.papers.len());
+        assert_eq!(lib.routes.len(), locations.len());
+        println!("{} display routes resolved, {} safely unassigned, {} projects read", locations.len(), lib.stamp.displays.len() - locations.len(), lib.papers.len());
         assert!(lib.papers.iter().all(|p| p.path.is_file()));
         assert!(matches!(scan(Some(lib.stamp)), Reply::Same));
     }

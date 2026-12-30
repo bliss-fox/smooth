@@ -336,4 +336,24 @@ mod tests {
             "wallpaperconfig":{"selectedwallpapers":{"Monitor1":{"file":"D:/wall/scene.pkg"}}}}}});
         assert!(selections(&cfg, "Alice", &[display(1, "new")]).unwrap().is_empty());
     }
+
+    #[test]
+    fn losing_the_device_interface_disables_both_location_commands() {
+        let cfg = json!({"Alice":{"general":{"user":{"monitormap":{"//?/display#panel":{"location":0},"//./DISPLAY1":{"location":0}}},
+            "wallpaperconfig":{"selectedwallpapers":{"Monitor0":{"file":"D:/Steam Library/431960/212/scene.pkg"}}}}}});
+        let mut lib = fake();
+        let choose = Control::Choose(lib.papers[0].key.clone());
+        // The GDI name and saved slot are unchanged throughout.
+        for available in [true, false, true] {
+            let mut screen = display(1, "panel");
+            if !available {
+                screen.device = None;
+            }
+            lib.stamp.displays = vec![screen];
+            lib.routes = selections(&cfg, "Alice", &lib.stamp.displays).unwrap();
+            assert_eq!(lib.current(1).is_some(), available);
+            assert_eq!(arguments(&choose, &lib, 1).is_some(), available);
+            assert_eq!(arguments(&Control::Next, &lib, 1).is_some(), available);
+        }
+    }
 }
