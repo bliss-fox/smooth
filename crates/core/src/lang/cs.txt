@@ -688,7 +688,6 @@ Shows public contributions of this user = Zobrazuje veřejnou aktivitu tohoto u�
 Project activity = Aktivita projektů
 Public stars, PRs and pushes every 5 minutes = Veřejné hvězdy, PR a push každých 5 minut
 Recent public activity = Nedávná veřejná aktivita
-Checking more repositories… = Kontroluji další repozitáře…
 Recent pushes = Nedávné pushe
 Repositories pushed to = Repozitáře
 Pushes today = Dnes

@@ -692,7 +692,6 @@ Shows public contributions of this user = Toont de openbare bijdragen van deze g
 Project activity = Projectactiviteit
 Public stars, PRs and pushes every 5 minutes = Openbare sterren, PR’s en pushes om de 5 minuten
 Recent public activity = Recente openbare activiteit
-Checking more repositories… = Meer repository’s controleren…
 Recent pushes = Recente pushes
 Repositories pushed to = Repository’s
 Pushes today = Pushes vandaag

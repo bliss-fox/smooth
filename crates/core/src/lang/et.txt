@@ -691,7 +691,6 @@ Shows public contributions of this user = Näitab selle kasutaja avalikku panust
 Project activity = Projektide tegevus
 Public stars, PRs and pushes every 5 minutes = Avalikud tähed, PR-id ja tõuked iga 5 minuti järel
 Recent public activity = Värske avalik tegevus
-Checking more repositories… = Kontrollin veel hoidlaid…
 Recent pushes = Viimased tõuked
 Repositories pushed to = Hoidlad
 Pushes today = Täna tõugatud

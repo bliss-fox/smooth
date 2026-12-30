@@ -25,14 +25,19 @@ when a program wants you.
 
 The **GitHub** island shows the contribution calendar by default. Enter a user name under *Settings → Weather and
 accounts* and switch on *Project activity* to see public stars and pull requests from others. A separate tab shows
-your pushes. Click a row to open its stargazers, pull request or commit range. The first check is quiet. After that
+your pushes. Click a row to open the repository, pull request or commit range. The first check is quiet. After that
 the dot on the island marks unread activity. A failed check leaves the last results in place.
 When GitHub returns a rate limit, the panel shows the wait and pauses checks until GitHub allows another request.
 
+The [list of stargazers](https://docs.github.com/en/rest/activity/starring#new-access-restrictions) requires
+collaborator access. Smooth reads each project's public star count and discounts the owner's own stars using
+the owner's 100 most recent public bookmarks. A range such as 4–5 means the owner may have starred that project
+earlier. A plus sign marks the last confirmed net increase since a previous check. The time is when Smooth
+observed the change. It cannot identify who starred a project or see changes that cancel each other out.
+
 With the island on the bar, Smooth checks every five minutes. It samples the 100 most recently updated public
-repositories, up to 100 recent pull requests and the latest 100 public events. GitHub can delay events and limit
-requests. Star checks are spread across polls, using the last page of stargazers for each project. A count with
-**≥** is a lower bound. The list shows recent activity and can miss older events on busy accounts.
+repositories, up to 100 recent pull requests and the latest 100 public events. A full page of repositories
+makes the star count a lower bound, shown with **≥**. GitHub can delay events.
 
 Project activity needs no sign-in. The public results and their read state stay in `github-activity.json` on this
 computer. Switching accounts or turning the option off clears the saved list.

@@ -99,8 +99,6 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
         (format!("GitHub API  ·  {}", tr("resets in {}").replace("{}", &left)), c.warn)
     } else if error {
         (tr("Sync failed, retrying in 5 min").into(), c.bad)
-    } else if !pushes && feed.pending {
-        (tr("Checking more repositories…").into(), c.dim)
     } else {
         let when = if checked == 0 {
             "–".into()
@@ -124,7 +122,7 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
     } else {
         let empty = if busy {
             tr("Refreshing…")
-        } else if error || feed.pending && !pushes {
+        } else if error {
             tr("Nothing to show yet")
         } else {
             tr("No activity yet")
@@ -142,7 +140,7 @@ pub fn body(ui: &mut Ui) {
         let row = area.cut_top(ROW).inset(0.0, 1.5);
         let mut r = row.inset(5.0, 4.0);
         let (glyph, color, kind) = match e.kind {
-            Activity::Star => (g::STAR, if c.dark { smooth_core::color::rgb(0xFFD068) } else { smooth_core::color::rgb(0xA45B00) }, "Star"),
+            Activity::Star { .. } => (g::STAR, if c.dark { smooth_core::color::rgb(0xFFD068) } else { smooth_core::color::rgb(0xA45B00) }, "Star"),
             Activity::Open => (g::CODE, c.good, tr("Open PR")),
             Activity::Merged => (g::CHECK, c.accent, tr("Merged PR")),
             Activity::Closed => (g::CLOSE, c.dim, tr("Closed PR")),
@@ -157,18 +155,35 @@ pub fn body(ui: &mut Ui) {
         ui.p.icon(g::RIGHT, r.cut_right(16.0), 10.0, c.faint);
         r.cut_right(7.0);
         let mut top = r.cut_top(25.0);
-        let when = local(e.at);
-        ui.right(&when, top.cut_right(96.0), 11.5, 400, c.dim);
-        let name = if e.number == 0 { e.repository.clone() } else { format!("{}  #{}", e.repository, e.number) };
+        let mut name = e.repository.clone();
+        let detail = if let Activity::Star { count, uncertain, gain } = e.kind {
+            if gain > 0 {
+                ui.right(&format!("+{gain}"), top.cut_right(80.0), 13.0, 600, c.good);
+            }
+            let total = if uncertain { format!("{count}–{}", count.saturating_add(1)) } else { count.to_string() };
+            let mut line = format!("{}  ·  {total}", tr("Stars from others"));
+            if e.at > 0 {
+                let seen = tr("looked at {}").replace("{}", &local(e.at));
+                line = format!("{line}  ·  {seen}");
+            }
+            line
+        } else {
+            ui.right(&local(e.at), top.cut_right(96.0), 11.5, 400, c.dim);
+            name = format!("{name}  #{}", e.number);
+            let actor = if e.bot { format!("@{}  ·  {}", e.who, tr("Bot")) } else { format!("@{}", e.who) };
+            if e.title.is_empty() {
+                format!("{actor}  ·  {kind}")
+            } else {
+                format!("{actor}  ·  {kind}  ·  {}", e.title)
+            }
+        };
         ui.text(&name, top, 13.0, 600, c.text);
-        let actor = if e.bot { format!("@{}  ·  {}", e.who, tr("Bot")) } else { format!("@{}", e.who) };
-        let mut detail = format!("{actor}  ·  {kind}");
-        if !e.title.is_empty() {
-            detail = format!("{detail}  ·  {}", e.title);
-        }
         ui.text(&detail, r, 12.0, 400, c.dim);
         if e.url(&st.projects.account).is_some() {
-            let label = format!("{name}  ·  {detail}");
+            let label = match e.kind {
+                Activity::Star { gain, .. } if gain > 0 => format!("{name}  ·  +{gain}  ·  {detail}"),
+                _ => format!("{name}  ·  {detail}"),
+            };
             let spot = ui.spot(row, &label, 12.0, Act::ProjectOpen(e.key.clone()));
             spot.tip = Some(label);
         }

@@ -691,7 +691,6 @@ Shows public contributions of this user = Visar användarens offentliga bidrag
 Project activity = Projektaktivitet
 Public stars, PRs and pushes every 5 minutes = Offentliga stjärnor, PR:er och pushar var 5:e minut
 Recent public activity = Senaste offentliga aktivitet
-Checking more repositories… = Kontrollerar fler kodarkiv…
 Recent pushes = Senaste pushar
 Repositories pushed to = Kodarkiv
 Pushes today = Pushar i dag

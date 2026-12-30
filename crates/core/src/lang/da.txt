@@ -691,7 +691,6 @@ Shows public contributions of this user = Viser brugerens offentlige bidrag
 Project activity = Projektaktivitet
 Public stars, PRs and pushes every 5 minutes = Offentlige stjerner, PR’er og push hvert 5. minut
 Recent public activity = Seneste offentlige aktivitet
-Checking more repositories… = Tjekker flere lagre…
 Recent pushes = Seneste push
 Repositories pushed to = Lagre
 Pushes today = Push i dag

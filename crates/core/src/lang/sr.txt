@@ -694,7 +694,6 @@ Shows public contributions of this user = Prikazuje javne doprinose ovog korisni
 Project activity = Активност пројеката
 Public stars, PRs and pushes every 5 minutes = Јавне звездице, PR и слања на 5 минута
 Recent public activity = Недавна јавна активност
-Checking more repositories… = Провера осталих репозиторијума…
 Recent pushes = Недавна слања
 Repositories pushed to = Репозиторијуми
 Pushes today = Послато данас

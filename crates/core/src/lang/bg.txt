@@ -694,7 +694,6 @@ Shows public contributions of this user = Показва публичните п
 Project activity = Дейност по проекти
 Public stars, PRs and pushes every 5 minutes = Публични звезди, PR и качвания на 5 минути
 Recent public activity = Скорошна публична дейност
-Checking more repositories… = Проверка на още хранилища…
 Recent pushes = Скорошни качвания
 Repositories pushed to = Хранилища
 Pushes today = Качвания днес

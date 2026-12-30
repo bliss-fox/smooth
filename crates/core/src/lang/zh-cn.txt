@@ -691,7 +691,6 @@ Shows public contributions of this user = 显示该用户的公开贡献记录
 Project activity = 仓库动态
 Public stars, PRs and pushes every 5 minutes = 每 5 分钟检查公开的 Star、PR 和推送
 Recent public activity = 近期公开动态
-Checking more repositories… = 正在分批检查更多仓库…
 Recent pushes = 近期推送
 Repositories pushed to = 涉及仓库
 Pushes today = 今日推送

@@ -41,7 +41,7 @@ fn status(code: u32) -> HRESULT {
 
 /// What is longer than `limit` bytes is an error: a part of it could be taken for the whole. `so_far` hears how many there are.
 pub fn fetch(url: &str, limit: usize, so_far: impl FnMut(usize)) -> Result<Vec<u8>> {
-    fetch_with(url, limit, so_far, None, None)
+    fetch_with(url, limit, so_far, None)
 }
 
 /// One anonymous refresh. Stop the rest of the batch on a rate limit.
@@ -50,18 +50,16 @@ pub struct Github {
     pub retry_at: Option<i64>,
 }
 impl Github {
-    pub fn get(&mut self, path: &str, format: smooth_core::watch::Format) -> Option<String> {
+    pub fn get(&mut self, path: &str) -> Option<String> {
         if self.retry_at.is_some() {
             return None;
         }
         let url = format!("https://api.github.com/{path}");
-        // GitHub includes the time of a star only for this media type.
-        let accept = (format == smooth_core::watch::Format::StarredAt).then(|| "Accept: application/vnd.github.star+json\r\n".encode_utf16().collect::<Vec<_>>());
-        let bytes = fetch_with(&url, LIMIT, |_| {}, accept.as_deref(), Some(&mut self.retry_at)).ok()?;
+        let bytes = fetch_with(&url, LIMIT, |_| {}, Some(&mut self.retry_at)).ok()?;
         String::from_utf8(bytes).ok()
     }
 }
-fn fetch_with(url: &str, limit: usize, mut so_far: impl FnMut(usize), headers: Option<&[u16]>, retry: Option<&mut Option<i64>>) -> Result<Vec<u8>> {
+fn fetch_with(url: &str, limit: usize, mut so_far: impl FnMut(usize), retry: Option<&mut Option<i64>>) -> Result<Vec<u8>> {
     unsafe {
         let wide: Vec<u16> = url.encode_utf16().collect();
         // A length of 0 tells WinHTTP to look for a terminating NUL, which wide does not have.
@@ -84,7 +82,7 @@ fn fetch_with(url: &str, limit: usize, mut so_far: impl FnMut(usize), headers: O
         // No compression: with it, reading fails on some machines, and the documents are small.
         let c = Handle::new(WinHttpConnect(s.0, &host, u.nPort, 0))?;
         let r = Handle::new(WinHttpOpenRequest(c.0, w!("GET"), &path, None, None, std::ptr::null(), WINHTTP_FLAG_SECURE))?;
-        WinHttpSendRequest(r.0, headers, None, 0, 0, 0)?;
+        WinHttpSendRequest(r.0, None, None, 0, 0, 0)?;
         WinHttpReceiveResponse(r.0, std::ptr::null_mut())?;
         let (mut code, mut n) = (0u32, 4u32);
         WinHttpQueryHeaders(r.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, None, Some(&mut code as *mut _ as _), &mut n, std::ptr::null_mut())?;

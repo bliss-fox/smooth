@@ -689,7 +689,6 @@ Shows public contributions of this user = Ennek a felhasználónak a nyilvános 
 Project activity = Projekttevékenység
 Public stars, PRs and pushes every 5 minutes = Nyilvános csillagok, PR-ek és pushok 5 percenként
 Recent public activity = Friss nyilvános aktivitás
-Checking more repositories… = További tárolók ellenőrzése…
 Recent pushes = Legutóbbiak
 Repositories pushed to = Tárolók
 Pushes today = Ma

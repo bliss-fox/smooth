@@ -692,7 +692,6 @@ Shows public contributions of this user = Bu kullanıcının herkese açık katk
 Project activity = Proje etkinliği
 Public stars, PRs and pushes every 5 minutes = Herkese açık yıldızlar, PR ve push’lar 5 dakikada bir
 Recent public activity = Son herkese açık etkinlikler
-Checking more repositories… = Diğer depolar kontrol ediliyor…
 Recent pushes = Son gönderiler
 Repositories pushed to = Depolar
 Pushes today = Bugün

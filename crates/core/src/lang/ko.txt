@@ -690,7 +690,6 @@ Shows public contributions of this user = 이 사용자의 공개 기여 내역�
 Project activity = 저장소 활동
 Public stars, PRs and pushes every 5 minutes = 5분마다 공개 스타, PR 및 푸시 확인
 Recent public activity = 최근 공개 활동
-Checking more repositories… = 다른 저장소 확인 중…
 Recent pushes = 최근 푸시
 Repositories pushed to = 저장소
 Pushes today = 오늘 푸시

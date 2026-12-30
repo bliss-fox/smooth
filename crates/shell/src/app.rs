@@ -1901,7 +1901,7 @@ impl App {
             Msg::Projects(_, result, retry) => {
                 st.projects_busy = false;
                 st.projects_retry = retry;
-                st.projects_failed = result.as_ref().is_none_or(|feed| feed.star_error);
+                st.projects_failed = result.is_none();
                 self.dirty |= topic::GITHUB;
                 if let Some(mut next) = result {
                     let new = next.reconcile(&st.projects);

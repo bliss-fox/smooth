@@ -697,7 +697,6 @@ Shows public contributions of this user = مشارکت‌های عمومی ای�
 Project activity = فعالیت پروژه‌ها
 Public stars, PRs and pushes every 5 minutes = ستاره‌ها، PR و ارسال‌های عمومی هر ۵ دقیقه
 Recent public activity = فعالیت عمومی اخیر
-Checking more repositories… = بررسی مخزن‌های دیگر…
 Recent pushes = ارسال‌های اخیر
 Repositories pushed to = مخزن‌ها
 Pushes today = ارسال‌های امروز

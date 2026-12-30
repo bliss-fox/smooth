@@ -532,11 +532,11 @@ pub fn projects(link: &Link, user: String, old: smooth_core::watch::Inbox) {
     let (link, turn) = (link.clone(), GITHUB.next());
     thread("github-projects", move || {
         let mut github = os::web::Github::default();
-        let result = smooth_core::watch::refresh(&user, &old, os::util::now(), |path, format| {
+        let result = smooth_core::watch::refresh(&user, &old, os::util::now(), |path| {
             if !GITHUB.counts(turn) {
                 return None;
             }
-            github.get(path, format)
+            github.get(path)
         });
         link.send(Msg::Projects(turn, result.map(Box::new), github.retry_at));
     });

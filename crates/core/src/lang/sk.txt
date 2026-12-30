@@ -693,7 +693,6 @@ Shows public contributions of this user = Zobrazuje verejnú aktivitu tohto pou�
 Project activity = Aktivita projektov
 Public stars, PRs and pushes every 5 minutes = Verejné hviezdy, PR a odoslania každých 5 minút
 Recent public activity = Nedávna verejná aktivita
-Checking more repositories… = Kontrola ďalších repozitárov…
 Recent pushes = Nedávne odoslania
 Repositories pushed to = Repozitáre
 Pushes today = Odoslané dnes

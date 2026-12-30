@@ -687,7 +687,6 @@ Shows public contributions of this user = Mostra i contributi pubblici di questo
 Project activity = Attività dei progetti
 Public stars, PRs and pushes every 5 minutes = Stelle, PR e push pubblici ogni 5 minuti
 Recent public activity = Attività pubblica recente
-Checking more repositories… = Controllo di altri repository…
 Recent pushes = Push recenti
 Repositories pushed to = Repository
 Pushes today = Push di oggi

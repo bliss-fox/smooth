@@ -693,7 +693,6 @@ Shows public contributions of this user = Rodo viešą šio naudotojo indėlį
 Project activity = Projektų veikla
 Public stars, PRs and pushes every 5 minutes = Viešos žvaigždutės, PR ir siuntimai kas 5 min.
 Recent public activity = Naujausia vieša veikla
-Checking more repositories… = Tikrinamos kitos saugyklos…
 Recent pushes = Naujausi siuntimai
 Repositories pushed to = Saugyklos
 Pushes today = Šiandien išsiųsta

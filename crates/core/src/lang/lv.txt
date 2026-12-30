@@ -693,7 +693,6 @@ Shows public contributions of this user = Rāda šī lietotāja publisko ieguld�
 Project activity = Projektu darbības
 Public stars, PRs and pushes every 5 minutes = Publiskās zvaigznes, PR un sūtījumi ik pēc 5 minūtēm
 Recent public activity = Pēdējās publiskās darbības
-Checking more repositories… = Pārbauda citus repozitorijus…
 Recent pushes = Pēdējās nosūtīšanas
 Repositories pushed to = Repozitoriji
 Pushes today = Nosūtīts šodien

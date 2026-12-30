@@ -691,7 +691,6 @@ Shows public contributions of this user = Δείχνει τις δημόσιες
 Project activity = Δραστηριότητα έργων
 Public stars, PRs and pushes every 5 minutes = Δημόσια αστέρια, PR και push ανά 5 λεπτά
 Recent public activity = Πρόσφατη δημόσια δραστηριότητα
-Checking more repositories… = Έλεγχος κι άλλων αποθετηρίων…
 Recent pushes = Πρόσφατα push
 Repositories pushed to = Αποθετήρια
 Pushes today = Push σήμερα

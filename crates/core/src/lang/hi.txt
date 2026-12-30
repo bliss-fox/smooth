@@ -687,7 +687,6 @@ Shows public contributions of this user = इस उपयोगकर्ता 
 Project activity = प्रोजेक्ट गतिविधि
 Public stars, PRs and pushes every 5 minutes = हर 5 मिनट में सार्वजनिक स्टार, PR और पुश
 Recent public activity = हाल की सार्वजनिक गतिविधि
-Checking more repositories… = और रिपॉज़िटरी जाँची जा रही हैं…
 Recent pushes = हाल के पुश
 Repositories pushed to = रिपॉज़िटरी
 Pushes today = आज के पुश

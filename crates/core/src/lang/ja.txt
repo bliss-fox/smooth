@@ -691,7 +691,6 @@ Shows public contributions of this user = このユーザーの公開コント�
 Project activity = リポジトリの動き
 Public stars, PRs and pushes every 5 minutes = 公開されたスター、PR、プッシュを5分ごとに確認
 Recent public activity = 最近の公開アクティビティ
-Checking more repositories… = ほかのリポジトリを確認中…
 Recent pushes = 最近のプッシュ
 Repositories pushed to = リポジトリ
 Pushes today = 今日のプッシュ

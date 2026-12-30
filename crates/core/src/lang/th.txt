@@ -692,7 +692,6 @@ Shows public contributions of this user = แสดงกิจกรรมส�
 Project activity = กิจกรรมโครงการ
 Public stars, PRs and pushes every 5 minutes = ตรวจสอบดาว PR และการพุชสาธารณะทุก 5 นาที
 Recent public activity = กิจกรรมสาธารณะล่าสุด
-Checking more repositories… = กำลังตรวจสอบที่เก็บโค้ดอื่น…
 Recent pushes = การพุชล่าสุด
 Repositories pushed to = ที่เก็บโค้ด
 Pushes today = การพุชวันนี้

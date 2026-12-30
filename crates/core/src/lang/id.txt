@@ -690,7 +690,6 @@ Shows public contributions of this user = Menampilkan kontribusi publik pengguna
 Project activity = Aktivitas proyek
 Public stars, PRs and pushes every 5 minutes = Bintang, PR, dan push publik setiap 5 menit
 Recent public activity = Aktivitas publik terbaru
-Checking more repositories… = Memeriksa repositori lain…
 Recent pushes = Push terbaru
 Repositories pushed to = Repositori
 Pushes today = Push hari ini

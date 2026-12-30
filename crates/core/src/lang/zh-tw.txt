@@ -691,7 +691,6 @@ Shows public contributions of this user = 顯示這位使用者的公開貢獻
 Project activity = 儲存庫動態
 Public stars, PRs and pushes every 5 minutes = 每 5 分鐘檢查公開的 Star、PR 和推送
 Recent public activity = 近期公開動態
-Checking more repositories… = 正在分批檢查其他儲存庫…
 Recent pushes = 近期推送
 Repositories pushed to = 涉及存放庫
 Pushes today = 今日推送

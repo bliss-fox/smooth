@@ -692,7 +692,6 @@ Shows public contributions of this user = Näyttää käyttäjän julkiset muuto
 Project activity = Projektien toiminta
 Public stars, PRs and pushes every 5 minutes = Julkiset tähdet, PR:t ja työnnöt 5 minuutin välein
 Recent public activity = Viimeisin julkinen toiminta
-Checking more repositories… = Tarkistetaan muita tietovarastoja…
 Recent pushes = Viime työnnöt
 Repositories pushed to = Tietovarastot
 Pushes today = Työnnöt tänään

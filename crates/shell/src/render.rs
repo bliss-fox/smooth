@@ -213,8 +213,8 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.projects.checked = now;
             for (i, (repo, who, kind, number, title)) in [
                 ("notebook", "julia", Kind::Open, 48, "Keep the last tab open"),
-                ("horizon", "kai", Kind::Star, 0, ""),
-                ("notebook", "ren", Kind::Star, 0, ""),
+                ("horizon", "", Kind::Star { count: 8, uncertain: false, gain: 2 }, 0, ""),
+                ("notebook", "", Kind::Star { count: 4, uncertain: false, gain: 1 }, 0, ""),
                 ("lighthouse", "example[bot]", Kind::Open, 16, "Update dependencies"),
                 ("horizon", "noah", Kind::Merged, 35, "Restore the search field"),
                 ("route", "yuna", Kind::Closed, 21, "Compact list"),

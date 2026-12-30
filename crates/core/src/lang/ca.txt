@@ -695,7 +695,6 @@ Shows public contributions of this user = Mostra les contribucions públiques d'
 Project activity = Activitat dels projectes
 Public stars, PRs and pushes every 5 minutes = Estrelles, PR i enviaments públics cada 5 minuts
 Recent public activity = Activitat pública recent
-Checking more repositories… = Comprovant més repositoris…
 Recent pushes = Enviaments recents
 Repositories pushed to = Repositoris
 Pushes today = Enviaments avui

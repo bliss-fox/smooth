@@ -697,7 +697,6 @@ Shows public contributions of this user = عرض المساهمات العامة
 Project activity = نشاط المشاريع
 Public stars, PRs and pushes every 5 minutes = النجوم وطلبات الدمج والدفع العامة كل 5 دقائق
 Recent public activity = النشاط العام الأخير
-Checking more repositories… = جارٍ فحص المزيد من المستودعات…
 Recent pushes = عمليات الدفع الأخيرة
 Repositories pushed to = المستودعات
 Pushes today = الدفع اليوم

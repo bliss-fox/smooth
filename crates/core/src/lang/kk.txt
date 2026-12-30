@@ -692,7 +692,6 @@ Shows public contributions of this user = Осы пайдаланушының а
 Project activity = Жоба белсенділігі
 Public stars, PRs and pushes every 5 minutes = Ашық жұлдыздар, PR және push әр 5 минут сайын
 Recent public activity = Соңғы ашық белсенділік
-Checking more repositories… = Басқа репозиторийлер тексерілуде…
 Recent pushes = Соңғы push
 Repositories pushed to = Репозиторийлер
 Pushes today = Бүгінгі push

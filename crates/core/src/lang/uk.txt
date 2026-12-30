@@ -692,7 +692,6 @@ Shows public contributions of this user = Показує публічну акт
 Project activity = Активність проєктів
 Public stars, PRs and pushes every 5 minutes = Публічні зірки, PR й пуші кожні 5 хвилин
 Recent public activity = Остання публічна активність
-Checking more repositories… = Перевірка інших репозиторіїв…
 Recent pushes = Останні пуші
 Repositories pushed to = Репозиторії
 Pushes today = Пуші сьогодні

@@ -692,7 +692,6 @@ Shows public contributions of this user = Viser de offentlige bidragene til denn
 Project activity = Prosjektaktivitet
 Public stars, PRs and pushes every 5 minutes = Offentlige stjerner, PR-er og push hvert 5. minutt
 Recent public activity = Nylig offentlig aktivitet
-Checking more repositories… = Sjekker flere kodelagre…
 Recent pushes = Nylige push
 Repositories pushed to = Kodelagre
 Pushes today = Push i dag

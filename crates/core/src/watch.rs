@@ -1,5 +1,5 @@
-//! A bounded inbox for public GitHub activity. Query the projects themselves
-//! for stars. The feed of a user's watched repositories can miss these entirely.
+//! Public project counts and pull requests. The stargazer list requires
+//! collaborator access. Never request it or infer the identity of a visitor.
 use crate::date::Date;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -8,9 +8,15 @@ use std::collections::{HashMap, HashSet};
 mod push;
 pub use push::Push;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Kind {
-    Star,
+    /// The external count is in [count, count + 1] if the owner's own
+    /// star could be outside our page. A gain is a confirmed net change.
+    Star {
+        count: usize,
+        uncertain: bool,
+        gain: usize,
+    },
     Open,
     Merged,
     Closed,
@@ -38,15 +44,9 @@ impl Event {
         if !valid(owner) || !valid(&self.repository) {
             return None;
         }
-        let target = if self.kind == Kind::Star { "stargazers".into() } else { format!("pull/{}", self.number) };
-        Some(format!("https://github.com/{}/{}/{}", owner, self.repository, target))
+        let repo = format!("https://github.com/{owner}/{}", self.repository);
+        Some(if matches!(self.kind, Kind::Star { .. }) { repo } else { format!("{repo}/pull/{}", self.number) })
     }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-struct Sample {
-    count: u64,
-    checked: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,13 +54,12 @@ pub struct Inbox {
     pub account: String,
     pub checked: i64,
     since: i64,
-    /// What we last checked, keyed by stable repository ID.
-    sampled: HashMap<u64, Sample>,
+    /// Includes repositories with zero stars. No alert for an existing
+    /// project that just entered the page for the first time.
+    sampled: HashSet<u64>,
     pub events: Vec<Event>,
     pub pushes: Vec<Push>,
-    pub pending: bool,
     pub limited: bool,
-    pub star_error: bool,
 }
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Counts {
@@ -82,9 +81,9 @@ impl Filter {
     pub fn accepts(self, e: &Event) -> bool {
         match self {
             Self::All => true,
-            Self::Stars => e.kind == Kind::Star,
-            Self::Pulls => e.kind != Kind::Star && !e.bot,
-            Self::Bots => e.kind != Kind::Star && e.bot,
+            Self::Stars => matches!(e.kind, Kind::Star { .. }),
+            Self::Pulls => !matches!(e.kind, Kind::Star { .. }) && !e.bot,
+            Self::Bots => !matches!(e.kind, Kind::Star { .. }) && e.bot,
             Self::Pushes => false,
         }
     }
@@ -106,14 +105,15 @@ impl Inbox {
     pub fn star_label(&self, count: usize) -> String {
         if self.checked == 0 {
             "–".into()
-        } else if self.pending || self.limited {
-            if count == 0 {
-                "…".into()
-            } else {
-                format!("≥{count}")
-            }
+        } else if self.limited {
+            format!("≥{count}")
         } else {
-            count.to_string()
+            let unknown = self.events.iter().filter(|e| matches!(e.kind, Kind::Star { uncertain: true, .. })).count();
+            if unknown == 0 {
+                count.to_string()
+            } else {
+                format!("{count}–{}", count.saturating_add(unknown))
+            }
         }
     }
     pub fn counts(&self) -> Counts {
@@ -121,7 +121,7 @@ impl Inbox {
         for e in &self.events {
             c.unread += usize::from(e.unread);
             match e.kind {
-                Kind::Star => c.stars += 1,
+                Kind::Star { count, .. } => c.stars = c.stars.saturating_add(count),
                 Kind::Open if e.bot => c.bots += 1,
                 Kind::Open => c.open += 1,
                 _ => {}
@@ -151,18 +151,43 @@ impl Inbox {
     }
 
     /// Reconcile on delivery, as the user may have read something during a refresh.
-    /// The first successful snapshot is quiet, including stars fetched in a later batch.
+    /// The first observation of each repository sets a quiet baseline.
     pub fn reconcile(&mut self, previous: &Self) -> usize {
         let same = self.account.eq_ignore_ascii_case(&previous.account) && previous.checked > 0;
-        let by_key: HashMap<&str, bool> = previous.events.iter().map(|e| (e.key.as_str(), e.unread)).collect();
+        let by_key: HashMap<&str, &Event> = previous.events.iter().map(|e| (e.key.as_str(), e)).collect();
         let mut arrivals = 0;
         for event in &mut self.events {
-            event.unread = same
-                && by_key.get(event.key.as_str()).copied().unwrap_or_else(|| {
-                    let new = event.at > previous.since;
-                    arrivals += usize::from(new);
-                    new
-                });
+            let old = by_key.get(event.key.as_str()).copied().filter(|_| same);
+            if let Kind::Star { count, uncertain, gain } = &mut event.kind {
+                if !same || !previous.sampled.contains(&event.repo_id) {
+                    continue;
+                }
+                let mut upper = 0;
+                if let Some(e) = old {
+                    if let Kind::Star { count: last, uncertain: was, gain: delta } = e.kind {
+                        if *count == last && *uncertain == was {
+                            *gain = delta;
+                            event.at = e.at;
+                            event.unread = e.unread;
+                            continue;
+                        }
+                        upper = last.saturating_add(usize::from(was));
+                    }
+                }
+                // Learning that the owner had not starred a repository is
+                // not a new star. Only alert above the old upper bound.
+                *gain = count.saturating_sub(upper);
+                if *gain > 0 {
+                    event.at = self.checked;
+                    event.unread = true;
+                    arrivals += 1;
+                }
+            } else if let Some(e) = old {
+                event.unread = e.unread;
+            } else if same && event.at > previous.since {
+                event.unread = true;
+                arrivals += 1;
+            }
         }
         self.sort();
         self.events.truncate(300);
@@ -172,14 +197,6 @@ impl Inbox {
 fn login_ok(s: &str) -> bool {
     !s.is_empty() && s.len() <= 39 && !s.starts_with('-') && !s.ends_with('-') && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
-/// The caller supplies an unauthenticated GET. Only stargazer pages need
-/// the media type that includes the time of each star.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Format {
-    Json,
-    StarredAt,
-}
-
 /// GitHub's primary quota resets at a Unix time. Retry-After gives a
 /// duration in seconds. A 403 can also be a permission error.
 pub fn retry_at(now: i64, code: u32, remaining: Option<u32>, reset: Option<u32>, after: Option<u32>) -> Option<i64> {
@@ -194,7 +211,7 @@ pub fn retry_at(now: i64, code: u32, remaining: Option<u32>, reset: Option<u32>,
 struct Project {
     id: u64,
     name: String,
-    stars: u64,
+    stars: usize,
 }
 fn projects(login: &str, list: &Value) -> Option<Vec<Project>> {
     let mut all = Vec::new();
@@ -206,7 +223,7 @@ fn projects(login: &str, list: &Value) -> Option<Vec<Project>> {
         let name = repo["name"].as_str()?;
         let id = repo["id"].as_u64()?;
         if valid(name) && ids.insert(id) {
-            all.push(Project { id, name: name.into(), stars: repo["stargazers_count"].as_u64()? });
+            all.push(Project { id, name: name.into(), stars: repo["stargazers_count"].as_u64()?.try_into().ok()? });
         }
     }
     Some(all)
@@ -245,92 +262,56 @@ fn pulls(login: &str, data: &Value) -> Option<Vec<Event>> {
     }
     Some(rows)
 }
-fn stars(login: &str, project: &Project, data: &Value) -> Option<Vec<Event>> {
-    let mut rows = Vec::new();
-    let page = data.as_array()?;
-    // A count and a page can race. Leave the old sample intact until they agree.
-    if project.stars == 0 || page.len() as u64 != (project.stars - 1) % 100 + 1 {
-        return None;
-    }
-    for entry in page {
-        let user = &entry["user"];
-        let who = user["login"].as_str()?;
-        if who.eq_ignore_ascii_case(login) {
+/// Read only repository IDs from the owner's own public bookmarks. A full
+/// page may have a successor, so absence from that page proves nothing.
+fn counts(repos: Vec<Project>, starred: &Value, inbox: &mut Inbox) -> Option<()> {
+    let page = starred.as_array()?;
+    let own: HashSet<u64> = page.iter().take(100).map(|r| r["id"].as_u64()).collect::<Option<_>>()?;
+    inbox.limited = repos.len() == 100;
+    for r in repos {
+        inbox.sampled.insert(r.id);
+        if r.stars == 0 {
             continue;
         }
-        let at = timestamp(entry["starred_at"].as_str()?)?;
-        let id = user["id"].as_u64()?;
-        rows.push(Event {
-            key: format!("star:{}:{id}:{at}", project.id),
-            repo_id: project.id,
-            repository: project.name.clone(),
-            who: who.into(),
-            bot: user["type"] == "Bot",
-            at,
-            kind: Kind::Star,
+        let mine = own.contains(&r.id);
+        let uncertain = !mine && page.len() >= 100;
+        let count = r.stars - usize::from(mine || uncertain);
+        if count == 0 && !uncertain {
+            continue;
+        }
+        inbox.events.push(Event {
+            key: format!("star:{}", r.id),
+            repo_id: r.id,
+            repository: r.name,
+            who: String::new(),
+            bot: false,
+            // Only a confirmed increase has an observation time.
+            at: 0,
             number: 0,
             title: String::new(),
+            kind: Kind::Star { count, uncertain, gain: 0 },
             unread: false,
         });
     }
-    Some(rows)
+    Some(())
 }
-/// One page per feed and a bounded number of stargazer pages. On a
-/// shared connection even these calls may fail. Keep the previous inbox on
-/// error. Large accounts are a recent sample, never an all-time total.
-pub fn refresh(login: &str, old: &Inbox, now: i64, mut get: impl FnMut(&str, Format) -> Option<String>) -> Option<Inbox> {
+
+/// At most three ordinary public GETs and one search per refresh.
+/// A missing or invalid response leaves the previous inbox intact.
+pub fn refresh(login: &str, old: &Inbox, now: i64, mut get: impl FnMut(&str) -> Option<String>) -> Option<Inbox> {
     if !login_ok(login) {
         return None;
     }
-    let mut read = |path: &str, format| serde_json::from_str::<Value>(&get(path, format)?).ok();
-    let mut repos = projects(login, &read(&format!("users/{login}/repos?type=owner&sort=updated&per_page=100"), Format::Json)?)?;
-    let events = pulls(login, &read(&format!("search/issues?q=is%3Apr+is%3Apublic+user%3A{login}+-author%3A{login}&sort=created&order=desc&per_page=100"), Format::Json)?)?;
-    let pushes = push::rows(login, &read(&format!("users/{login}/events/public?per_page=100"), Format::Json)?)?;
+    let mut read = |path: &str| serde_json::from_str::<Value>(&get(path)?).ok();
+    let repos = projects(login, &read(&format!("users/{login}/repos?type=owner&sort=updated&per_page=100"))?)?;
+    let events = pulls(login, &read(&format!("search/issues?q=is%3Apr+is%3Apublic+user%3A{login}+-author%3A{login}&sort=created&order=desc&per_page=100"))?)?;
+    let pushes = push::rows(login, &read(&format!("users/{login}/events/public?per_page=100"))?)?;
+    let starred = if repos.iter().any(|r| r.stars > 0) { read(&format!("users/{login}/starred?sort=created&direction=desc&per_page=100"))? } else { Value::Array(Vec::new()) };
     let same = old.account.eq_ignore_ascii_case(login) && old.checked > 0;
     let mut inbox = Inbox { account: login.into(), checked: now, since: if same { old.since } else { now }, events, pushes, ..Default::default() };
-    // Look first at changed totals, then previously unseen projects, then the
-    // oldest sample. Revisit unchanged counts to catch a star replacing another.
-    let sample = |r: &Project| same.then(|| old.sampled.get(&r.id)).flatten();
-    repos.sort_by_key(|r| match sample(r) {
-        Some(s) if s.count != r.stars => (0, s.checked),
-        None => (1, 0),
-        Some(s) => (2, s.checked),
-    });
-    inbox.limited = repos.len() == 100 || repos.iter().any(|r| r.stars > 100);
-    // Give small accounts a useful first snapshot. Subsequent polls spend
-    // at most two additional requests on changed or missing star pages.
-    let mut budget = if same { 2 } else { 8 };
-    for r in repos {
-        if r.stars == 0 {
-            inbox.sampled.insert(r.id, Sample { count: 0, checked: now });
-            continue;
-        }
-        let previous = sample(&r);
-        let stale = previous.is_none_or(|s| s.count != r.stars || now.saturating_sub(s.checked) >= 3600);
-        if stale && budget > 0 {
-            budget -= 1;
-            let page = r.stars.div_ceil(100);
-            let path = format!("repos/{login}/{}/stargazers?per_page=100&page={page}", r.name);
-            if let Some(rows) = read(&path, Format::StarredAt).and_then(|data| stars(login, &r, &data)) {
-                inbox.events.extend(rows);
-                inbox.sampled.insert(r.id, Sample { count: r.stars, checked: now });
-                continue;
-            }
-            inbox.star_error = true;
-        }
-        inbox.pending |= stale;
-        if let Some(s) = previous {
-            inbox.sampled.insert(r.id, s.clone());
-            for event in old.events.iter().filter(|e| e.kind == Kind::Star && e.repo_id == r.id) {
-                inbox.events.push(Event { repository: r.name.clone(), ..event.clone() });
-            }
-        }
-    }
+    counts(repos, &starred, &mut inbox)?;
     let mut seen = HashSet::new();
     inbox.events.retain(|e| seen.insert(e.key.clone()));
-    inbox.limited |= inbox.events.len() > 300;
-    inbox.events.sort_by_key(|e| std::cmp::Reverse(e.at));
-    inbox.events.truncate(300);
     Some(inbox)
 }
 
@@ -357,11 +338,8 @@ mod tests {
         json!({"id":id,"repository_url":"https://api.github.com/repos/Ada/repo-2","number":id,"created_at":"2025-01-01T00:01:00Z",
             "user":{"login":user,"type":"User"},"pull_request":{"merged_at":null},"state":"open","title":"Review this"})
     }
-    fn star(user: &str, id: u64) -> Value {
-        json!({"user":{"id":id,"login":user,"type":"User"},"starred_at":"2025-01-01T00:00:10Z"})
-    }
     fn snapshot(old: &Inbox, now: i64, repos: Value, pulls: Value, stars: Value) -> Inbox {
-        refresh("ada", old, now, |path, format| {
+        refresh("ada", old, now, |path| {
             let data = if path.starts_with("users/ada/repos?") {
                 &repos
             } else if path.starts_with("search/issues?") {
@@ -370,8 +348,7 @@ mod tests {
             } else if path.starts_with("users/ada/events/public?") {
                 &json!([])
             } else {
-                assert_eq!(format, Format::StarredAt);
-                assert!(path.starts_with("repos/ada/repo-"));
+                assert!(path.starts_with("users/ada/starred?"));
                 &stars
             };
             Some(data.to_string())
@@ -388,8 +365,7 @@ mod tests {
         let mut merged = pull(7, "Lin");
         merged["state"] = json!("closed");
         merged["pull_request"]["merged_at"] = json!("2025-01-02T00:00:00Z");
-        let mut data =
-            snapshot(&old, 10, json!([repo(2, 2), other, private]), json!([pull(1, "ADA"), pull(2, "Max"), pull(2, "Max"), pull(3, "kit[bot]"), merged]), json!([star("Ada", 1), star("Kim", 2)]));
+        let mut data = snapshot(&old, 10, json!([repo(2, 2), other, private]), json!([pull(1, "ADA"), pull(2, "Max"), pull(2, "Max"), pull(3, "kit[bot]"), merged]), json!([{"id":2}]));
         assert_eq!(data.reconcile(&old), 0);
         assert_eq!(data.counts(), Counts { stars: 1, open: 1, bots: 1, unread: 0 });
         assert_eq!(data.events.len(), 4);
@@ -406,10 +382,10 @@ mod tests {
         let now = Date::new(2025, 1, 1).at(0);
         let mut start = snapshot(&Inbox::default(), now, json!([repo(1, 0)]), json!([]), json!([]));
         start.reconcile(&Inbox::default());
-        let mut next = snapshot(&start, now + 300, json!([repo(1, 1)]), json!([pull(2, "Jo")]), json!([star("Kim", 3)]));
+        let mut next = snapshot(&start, now + 300, json!([repo(1, 1)]), json!([pull(2, "Jo")]), json!([]));
         assert_eq!(next.reconcile(&start), 2);
         assert_eq!(next.counts().unread, 2);
-        let mut arriving = snapshot(&next, now + 600, json!([repo(1, 1)]), json!([pull(2, "Jo")]), Value::Null);
+        let mut arriving = snapshot(&next, now + 600, json!([repo(1, 1)]), json!([pull(2, "Jo")]), json!([]));
         next.mark_read(Some("pr:2"));
         assert_eq!(arriving.reconcile(&next), 0);
         assert_eq!(arriving.counts().unread, 1);
@@ -419,35 +395,82 @@ mod tests {
         assert_eq!(gone.counts().stars, 0);
     }
     #[test]
-    fn checks_stars_in_batches_without_inventing_events_from_totals() {
-        let now = Date::new(2025, 1, 2).at(0);
-        let all = Value::Array((1..=10).map(|id| repo(id, 1)).collect());
-        let mut start = snapshot(&Inbox::default(), now, all.clone(), json!([]), json!([star("Sky", 7)]));
-        assert!(start.pending);
-        assert_eq!(start.counts().stars, 8);
-        assert_eq!(start.star_label(8), "≥8");
-        assert_eq!(start.star_label(0), "…");
-        start.reconcile(&Inbox::default());
-        let mut complete = snapshot(&start, now + 300, all, json!([]), json!([star("Sky", 7)]));
-        assert!(!complete.pending);
-        assert_eq!(complete.reconcile(&start), 0);
-        assert_eq!(complete.counts().stars, 10);
-        assert_eq!(complete.star_label(10), "10");
-        let bad = snapshot(&complete, now + 600, json!([repo(2, 3)]), json!([]), json!([]));
-        assert!(bad.pending);
-        assert!(bad.star_error);
-        assert_eq!(bad.counts().stars, 1);
-        assert_eq!(bad.sampled[&2].count, 1);
+    fn a_first_observation_and_own_stars_do_not_trigger_notifications() {
+        let mut data = snapshot(&Inbox::default(), 100, json!([repo(1, 0)]), json!([]), json!([]));
+        data.reconcile(&Inbox::default());
+        let mut own = snapshot(&data, 400, json!([repo(1, 1), repo(2, 4)]), json!([]), json!([{"id":1}]));
+        assert_eq!(own.reconcile(&data), 0);
+        assert_eq!(own.counts().stars, 4);
+        assert_eq!(own.events[0].at, 0);
+        let mut up = snapshot(&own, 700, json!([repo(1, 3), repo(2, 5)]), json!([]), json!([{"id":1},{"id":2}]));
+        assert_eq!(up.reconcile(&own), 1);
+        assert_eq!(up.counts().stars, 6);
+        assert_eq!(up.events[0].kind, Kind::Star { count: 2, uncertain: false, gain: 2 });
+        assert_eq!(up.events[0].at, 700);
+        assert!(up.events[0].who.is_empty());
+        assert_eq!(up.events[0].url("Ada").unwrap(), "https://github.com/Ada/repo-1");
+        let mut same = snapshot(&up, 1000, json!([repo(1, 3)]), json!([]), json!([{"id":1}]));
+        up.mark_read(Some("star:1"));
+        assert_eq!(same.reconcile(&up), 0);
+        assert_eq!(same.events[0], up.events[0]);
+        let mut down = snapshot(&same, 1300, json!([repo(1, 2)]), json!([]), json!([{"id":1}]));
+        assert_eq!(down.reconcile(&same), 0);
+        assert_eq!(down.counts().stars, 1);
+        let mut back = snapshot(&down, 1600, json!([repo(1, 3)]), json!([]), json!([{"id":1}]));
+        assert_eq!(back.reconcile(&down), 1);
+    }
+    #[test]
+    fn an_incomplete_owner_page_never_invents_a_new_star() {
+        let full = Value::Array((10..110).map(|id| json!({"id":id})).collect());
+        let start = snapshot(&Inbox::default(), 100, json!([repo(1, 1), repo(2, 5), repo(10, 2)]), json!([]), full.clone());
+        assert_eq!(start.star_label(start.counts().stars), "5–7");
+        let mut known = snapshot(&start, 400, json!([repo(1, 1), repo(2, 5), repo(10, 2)]), json!([]), json!([{"id":10}]));
+        assert_eq!(known.reconcile(&start), 0);
+        assert_eq!(known.counts().stars, 7);
+        assert_eq!(known.star_label(7), "7");
+        let mut raised = snapshot(&known, 700, json!([repo(1, 2), repo(2, 7)]), json!([]), full);
+        assert_eq!(raised.reconcile(&known), 1);
+        assert_eq!(raised.star_label(raised.counts().stars), "7–9");
+        let all = Value::Array((1..=100).map(|i| repo(i, 3)).collect());
+        let limited = snapshot(&start, 1000, all, json!([]), json!([]));
+        assert_eq!(limited.star_label(limited.counts().stars), "≥300");
+        assert_eq!(Inbox::default().star_label(0), "–");
+    }
+    #[test]
+    fn a_failed_owner_page_does_not_replace_the_previous_counts() {
+        let old = snapshot(&Inbox::default(), 100, json!([repo(1, 2)]), json!([]), json!([]));
+        for response in [None, Some("{}".to_owned()), Some("[{}]".to_owned())] {
+            let mut paths = Vec::new();
+            let result = refresh("ada", &old, 400, |path| {
+                paths.push(path.to_owned());
+                if path.starts_with("users/ada/starred?") {
+                    return response.clone();
+                }
+                Some(
+                    if path.starts_with("users/ada/repos?") {
+                        json!([repo(1, 2)])
+                    } else if path.starts_with("search/") {
+                        json!({"incomplete_results":false,"items":[]})
+                    } else {
+                        json!([])
+                    }
+                    .to_string(),
+                )
+            });
+            assert!(result.is_none());
+            assert_eq!(paths.len(), 4);
+            assert!(!paths.iter().any(|p| p.contains("stargazers")));
+        }
     }
     #[test]
     fn invalid_or_incomplete_responses_never_become_a_baseline() {
         let old = Inbox::default();
         for account in ["", "?login", "../x", "name/other", " a", "-name"] {
-            assert!(refresh(account, &old, 10, |_, _| panic!("unexpected request")).is_none());
+            assert!(refresh(account, &old, 10, |_| panic!("unexpected request")).is_none());
         }
-        assert!(refresh("ada", &old, 10, |_, _| None).is_none());
-        assert!(refresh("ada", &old, 10, |_, _| Some("not JSON".into())).is_none());
-        assert!(refresh("ada", &old, 10, |path, _| Some(if path.starts_with("search/") { r#"{"incomplete_results":true,"items":[]}"# } else { "[]" }.into())).is_none());
+        assert!(refresh("ada", &old, 10, |_| None).is_none());
+        assert!(refresh("ada", &old, 10, |_| Some("not JSON".into())).is_none());
+        assert!(refresh("ada", &old, 10, |path| Some(if path.starts_with("search/") { r#"{"incomplete_results":true,"items":[]}"# } else { "[]" }.into())).is_none());
         assert!(timestamp("2025-01-01T12x00x00Z").is_none());
     }
     #[test]

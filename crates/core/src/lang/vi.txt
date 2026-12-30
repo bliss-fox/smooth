@@ -693,7 +693,6 @@ Shows public contributions of this user = Hiển thị đóng góp công khai c�
 Project activity = Hoạt động dự án
 Public stars, PRs and pushes every 5 minutes = Sao, PR và lượt đẩy công khai mỗi 5 phút
 Recent public activity = Hoạt động công khai gần đây
-Checking more repositories… = Đang kiểm tra các kho khác…
 Recent pushes = Lần đẩy gần đây
 Repositories pushed to = Kho đã đẩy
 Pushes today = Hôm nay
