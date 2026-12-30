@@ -3,7 +3,7 @@ use super::bar::*;
 use crate::state::*;
 use crate::ui::*;
 use smooth_core::config::{Count, Island, Showing, Units};
-use smooth_core::date::{Date, DAY};
+use smooth_core::date::{minutes, Date, DAY};
 use smooth_core::feeds::air_level;
 use smooth_core::i18n::{capital, pair, plural, span, tr, weekday, weekday_short};
 use smooth_core::usage::{seats, Plan, Window};
@@ -40,7 +40,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Widget(i) => match i {
             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Gpu => (340.0, (PAD * 2.0 + 30.0 + 92.0 + CARD + st.stats.gpus.len().saturating_sub(1) as f32 * LINE + 34.0 + TOP as f32 * 38.0).min(max)),
-            Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
+            Island::Network => (398.0, 488.0f32.min(max)),
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) }).min(max)),
             Island::Github => (400.0, 260.0),
@@ -121,7 +121,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
             let bar = &st.cfg.bar;
             let name = if bar.adapter.is_empty() { &st.net.name } else { &st.stats.adapter };
             meter_title(ui, &mut a, tr("Network"), if name.is_empty() { tr("Not connected") } else { name });
-            let r = a.cut_top(138.0);
+            let r = a.cut_top((a.h - 286.0).max(0.0));
             a.cut_top(12.0);
             ui.card(r);
             let peak = st.traffic.iter().flat_map(|t| [t.0, t.1]).fold(64.0 * 1024.0, f32::max);
@@ -133,12 +133,14 @@ pub fn draw(ui: &mut Ui, w: &What) {
                 ui.p.chart(r.inset(12.0, 16.0), &h, 2.0, col, k == 0);
             }
             ui.right(&speed(bar, peak as f64), rect(r.x, r.y + 5.0, r.w - 10.0, 14.0), 10.5, 400, c.faint);
-            for (r, (l, v, col)) in a.columns(2, 10.0).into_iter().zip([(tr("Download"), st.stats.down, c.accent), (tr("Upload"), st.stats.up, c.good)]) {
+            for (r, (l, v, col)) in a.cut_top(66.0).columns(2, 10.0).into_iter().zip([(tr("Live download"), st.stats.down, c.accent), (tr("Live upload"), st.stats.up, c.good)]) {
                 ui.card(r);
                 ui.p.circle(r.x + 17.0, r.y + 21.0, 4.0, col);
                 ui.text(l, rect(r.x + 28.0, r.y + 11.0, r.w - 34.0, 18.0), 12.0, 400, c.dim);
                 ui.text(&speed(bar, v), rect(r.x + 14.0, r.y + 31.0, r.w - 20.0, 22.0), 15.0, 600, c.text);
             }
+            a.cut_top(12.0);
+            speed_card(ui, a);
         }
         Island::Disk => {
             meter_title(ui, &mut a, tr("Disks"), "");
@@ -231,6 +233,104 @@ fn lately(ui: &mut Ui, a: &mut Rect, load: f32, loads: &std::collections::VecDeq
     ui.text(&percent(load), r.cut_left(86.0), 26.0, 600, ui.c.text);
     curve(ui, r, loads, 60, 2.0);
 }
+
+fn speed_number(value: Option<f64>) -> String {
+    let Some(n) = value.filter(|n| n.is_finite() && *n >= 0.0) else { return "–".into() };
+    let s = if n >= 1000.0 {
+        format!("{n:.0}")
+    } else if n > 0.0 && n < 0.1 {
+        "<0.1".into()
+    } else {
+        format!("{n:.1}")
+    };
+    if smooth_core::i18n::decimal_comma() {
+        s.replace('.', ",")
+    } else {
+        s
+    }
+}
+fn speed_card(ui: &mut Ui, r: Rect) {
+    use smooth_platform::web::speed::{Phase, Problem};
+    let (st, c) = (ui.st, ui.c);
+    let test = &st.speed_test;
+    let m = test.values;
+    ui.card(r);
+    let mut a = r.inset(14.0, 13.0);
+    let mut h = a.cut_top(24.0);
+    ui.p.icon(g::SPEED, h.cut_left(18.0), 15.0, c.accent);
+    h.cut_left(6.0);
+    let heading = tr("Speed test");
+    let w = (ui.p.measure(heading, 14.0, 600) + 6.0).min(h.w * 0.46);
+    ui.text(heading, h.cut_left(w), 14.0, 600, c.text);
+    let info = if test.stopping() {
+        tr("Cancelling…").into()
+    } else if test.running() {
+        let phase = match m.phase {
+            Phase::Latency => tr("Latency"),
+            Phase::Download => tr("Download"),
+            Phase::Upload => tr("Upload"),
+        };
+        format!("{}  ·  {}", phase, percent(m.fraction))
+    } else if let Some(problem) = test.error {
+        match problem {
+            Problem::Cancelled => tr("Test cancelled"),
+            Problem::Timeout => tr("Test timed out"),
+            Problem::Network => tr("Test server unavailable"),
+            Problem::Invalid => tr("Invalid test response"),
+        }
+        .into()
+    } else if let Some(when) = test.finished {
+        let t = smooth_platform::util::to_local(when);
+        let d = Date::of(t);
+        let time = st.clock(minutes(t));
+        if d == st.today() {
+            format!("Cloudflare  ·  {time}")
+        } else {
+            format!("Cloudflare  ·  {:02}/{:02}  {time}", d.m, d.d)
+        }
+    } else {
+        "Cloudflare  ·  ≤ 30 MB".into()
+    };
+    let warn = test.error.is_some_and(|e| e != Problem::Cancelled);
+    ui.right(&info, h, 11.5, 500, if warn { c.warn } else { c.dim });
+    let button = a.cut_bottom(37.0);
+    let track = a.cut_bottom(13.0).inset(1.0, 4.5);
+    if test.running() {
+        ui.p.fill(track, 2.0, c.track);
+        ui.p.fill(rect(track.x, track.y, (track.w * m.fraction).max(4.0), track.h), 2.0, c.accent);
+    }
+    a.cut_top(10.0);
+    let metrics = [(tr("Download"), m.download, "Mbps", c.accent), (tr("Upload"), m.upload, "Mbps", c.good), (tr("Latency"), m.latency, "ms", c.text), (tr("Jitter"), m.jitter, "ms", c.text)];
+    let mut detail = vec![info];
+    for (mut col, (label, value, unit, ink)) in a.columns(4, 4.0).into_iter().zip(metrics) {
+        let label_size = if ui.p.measure(label, 12.0, 500) > col.w { 10.0 } else { 12.0 };
+        ui.center(label, col.cut_top(19.0), label_size, 500, c.dim);
+        let number = speed_number(value);
+        let size = if ui.p.measure(&number, 19.0, 600) > col.w { 15.0 } else { 19.0 };
+        ui.center(&number, col.cut_top(31.0), size, 600, if value.is_some() { ink } else { c.faint });
+        ui.center(unit, col.cut_top(17.0), 10.5, 500, c.dim);
+        if value.is_some() {
+            detail.push(format!("{label} {number} {unit}"));
+        }
+    }
+    let (label, kind, act) = if test.stopping() {
+        (tr("Cancelling…"), Kind::Normal, Act::None)
+    } else if test.running() {
+        (tr("Cancel"), Kind::Normal, Act::CancelSpeed)
+    } else if test.finished.is_some() {
+        (tr("Test again"), Kind::Primary, Act::TestSpeed)
+    } else if warn {
+        (tr("Try again"), Kind::Primary, Act::TestSpeed)
+    } else {
+        (tr("Start speed test"), Kind::Primary, Act::TestSpeed)
+    };
+    let s = ui.button(button, None, label, kind, act);
+    s.detail = detail.join("  ·  ");
+    if !test.running() {
+        s.tip = Some(tr("Cloudflare · up to 30 MB of test data").into());
+    }
+}
+
 fn big(ui: &mut Ui, a: &mut Rect, v: f32, what: &str) {
     let c = ui.c;
     let r = a.cut_top(80.0);
