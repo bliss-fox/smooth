@@ -1107,6 +1107,14 @@ impl App {
                         return;
                     }
                     let now = util::now();
+                    if let Some(at) = self.st.projects_retry {
+                        if at > now {
+                            self.after(Tick::Github, (at - now) as u64 * 1000);
+                            return;
+                        }
+                        self.st.projects_retry = None;
+                        self.st.projects_attempt = 0;
+                    }
                     // A manual refresh or waking the machine can also arrive here.
                     let elapsed = now.saturating_sub(self.st.projects_attempt);
                     if !self.st.projects_busy && !(0..60).contains(&elapsed) {
@@ -1889,9 +1897,10 @@ impl App {
                 st.events = v;
                 self.dirty |= topic::AGENDA;
             }
-            Msg::Projects(turn, _) if !jobs::GITHUB.counts(turn) => {}
-            Msg::Projects(_, result) => {
+            Msg::Projects(turn, _, _) if !jobs::GITHUB.counts(turn) => {}
+            Msg::Projects(_, result, retry) => {
                 st.projects_busy = false;
+                st.projects_retry = retry;
                 st.projects_failed = result.as_ref().is_none_or(|feed| feed.star_error);
                 self.dirty |= topic::GITHUB;
                 if let Some(mut next) = result {
@@ -1906,6 +1915,9 @@ impl App {
                             t.to = To::Projects;
                         }
                     }
+                }
+                if let Some(at) = retry {
+                    self.later(Tick::Github, (at - util::now()).max(1) as u64 * 1000);
                 }
             }
             Msg::Github(_, v) => {

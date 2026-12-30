@@ -27,6 +27,7 @@ The **GitHub** island shows the contribution calendar by default. Enter a user n
 accounts* and switch on *Project activity* to see public stars and pull requests from others. A separate tab shows
 your pushes. Click a row to open its stargazers, pull request or commit range. The first check is quiet. After that
 the dot on the island marks unread activity. A failed check leaves the last results in place.
+When GitHub returns a rate limit, the panel shows the wait and pauses checks until GitHub allows another request.
 
 With the island on the bar, Smooth checks every five minutes. It samples the 100 most recently updated public
 repositories, up to 100 recent pull requests and the latest 100 public events. GitHub can delay events and limit

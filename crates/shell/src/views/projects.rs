@@ -32,13 +32,15 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
     let feed = &st.projects;
     let pushes = st.projects_filter == Filter::Pushes;
     let busy = st.projects_busy;
-    let error = st.projects_failed;
+    let now = util::now();
+    let wait = st.projects_retry.filter(|&t| t > now);
+    let error = st.projects_failed || wait.is_some();
     let n = feed.counts();
     let mut head = a.cut_top(34.0);
     let refresh = head.cut_right(34.0);
     if busy {
         ui.p.icon(g::REFRESH, refresh, 14.0, c.accent);
-    } else if st.cfg.feeds.github.is_empty() || (0..60).contains(&util::now().saturating_sub(st.projects_attempt)) {
+    } else if st.cfg.feeds.github.is_empty() || wait.is_some() || (0..60).contains(&now.saturating_sub(st.projects_attempt)) {
         ui.p.icon(g::REFRESH, refresh, 14.0, c.faint);
     } else {
         ui.icon_button(refresh, g::REFRESH, tr("Refresh"), Act::ProjectsRefresh).tip = Some(tr("Refresh").into());
@@ -92,6 +94,9 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
         (tr("Enter a user name in settings").into(), c.warn)
     } else if busy {
         (tr("Refreshing…").into(), c.dim)
+    } else if let Some(then) = wait {
+        let left = smooth_core::i18n::span((then - now).max(60));
+        (format!("GitHub API  ·  {}", tr("resets in {}").replace("{}", &left)), c.warn)
     } else if error {
         (tr("Sync failed, retrying in 5 min").into(), c.bad)
     } else if !pushes && feed.pending {

@@ -179,6 +179,18 @@ pub enum Format {
     Json,
     StarredAt,
 }
+
+/// GitHub's primary quota resets at a Unix time. Retry-After gives a
+/// duration in seconds. A 403 can also be a permission error.
+pub fn retry_at(now: i64, code: u32, remaining: Option<u32>, reset: Option<u32>, after: Option<u32>) -> Option<i64> {
+    if !matches!(code, 403 | 429) || (code == 403 && remaining != Some(0) && after.is_none()) {
+        return None;
+    }
+    let reset = reset.filter(|_| remaining == Some(0)).map(i64::from).filter(|&t| t > now);
+    let retry = after.map(|s| now + i64::from(s.max(60)));
+    // A request near the end of a second must not arrive early.
+    Some(reset.max(retry).unwrap_or(now + 300) + 1)
+}
 struct Project {
     id: u64,
     name: String,
@@ -326,6 +338,17 @@ pub fn refresh(login: &str, old: &Inbox, now: i64, mut get: impl FnMut(&str, For
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn wait_for_the_later_of_the_two_github_limits() {
+        let now = 1000;
+        assert_eq!(retry_at(now, 403, Some(0), Some(1800), None), Some(1801));
+        assert_eq!(retry_at(now, 403, Some(0), Some(1800), Some(950)), Some(1951));
+        assert_eq!(retry_at(now, 429, Some(36), Some(8000), Some(90)), Some(1091));
+        assert_eq!(retry_at(now, 429, None, None, None), Some(1301));
+        assert_eq!(retry_at(now, 403, Some(56), Some(1800), None), None);
+        assert_eq!(retry_at(now, 200, Some(0), Some(1800), None), None);
+    }
 
     fn repo(id: u64, stars: u64) -> Value {
         json!({"id":id,"owner":{"login":"Ada"},"name":format!("repo-{id}"),"private":false,"stargazers_count":stars})

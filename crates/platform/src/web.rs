@@ -41,16 +41,27 @@ fn status(code: u32) -> HRESULT {
 
 /// What is longer than `limit` bytes is an error: a part of it could be taken for the whole. `so_far` hears how many there are.
 pub fn fetch(url: &str, limit: usize, so_far: impl FnMut(usize)) -> Result<Vec<u8>> {
-    fetch_with(url, limit, so_far, None)
+    fetch_with(url, limit, so_far, None, None)
 }
 
-/// GitHub includes the time of a star only for this media type.
-pub fn stargazers(url: &str) -> Result<String> {
-    let accept: Vec<_> = "Accept: application/vnd.github.star+json\r\n".encode_utf16().collect();
-    fetch_with(url, LIMIT, |_| {}, Some(&accept)).map(|b| String::from_utf8_lossy(&b).into_owned())
+/// One anonymous refresh. Stop the rest of the batch on a rate limit.
+#[derive(Default)]
+pub struct Github {
+    pub retry_at: Option<i64>,
 }
-
-fn fetch_with(url: &str, limit: usize, mut so_far: impl FnMut(usize), headers: Option<&[u16]>) -> Result<Vec<u8>> {
+impl Github {
+    pub fn get(&mut self, path: &str, format: smooth_core::watch::Format) -> Option<String> {
+        if self.retry_at.is_some() {
+            return None;
+        }
+        let url = format!("https://api.github.com/{path}");
+        // GitHub includes the time of a star only for this media type.
+        let accept = (format == smooth_core::watch::Format::StarredAt).then(|| "Accept: application/vnd.github.star+json\r\n".encode_utf16().collect::<Vec<_>>());
+        let bytes = fetch_with(&url, LIMIT, |_| {}, accept.as_deref(), Some(&mut self.retry_at)).ok()?;
+        String::from_utf8(bytes).ok()
+    }
+}
+fn fetch_with(url: &str, limit: usize, mut so_far: impl FnMut(usize), headers: Option<&[u16]>, retry: Option<&mut Option<i64>>) -> Result<Vec<u8>> {
     unsafe {
         let wide: Vec<u16> = url.encode_utf16().collect();
         // A length of 0 tells WinHTTP to look for a terminating NUL, which wide does not have.
@@ -78,6 +89,13 @@ fn fetch_with(url: &str, limit: usize, mut so_far: impl FnMut(usize), headers: O
         let (mut code, mut n) = (0u32, 4u32);
         WinHttpQueryHeaders(r.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, None, Some(&mut code as *mut _ as _), &mut n, std::ptr::null_mut())?;
         if code != 200 {
+            if let Some(at) = retry {
+                let number = |key: PCWSTR| {
+                    let (mut number, mut len) = (0u32, 4u32);
+                    WinHttpQueryHeaders(r.0, WINHTTP_QUERY_CUSTOM | WINHTTP_QUERY_FLAG_NUMBER, key, Some((&mut number as *mut u32).cast()), &mut len, std::ptr::null_mut()).ok().map(|_| number)
+                };
+                *at = smooth_core::watch::retry_at(crate::util::now(), code, number(w!("X-RateLimit-Remaining")), number(w!("X-RateLimit-Reset")), number(w!("Retry-After")));
+            }
             return Err(Error::new(status(code), format!("HTTP {code}")));
         }
         let mut out = vec![];

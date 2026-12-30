@@ -205,7 +205,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 What::Home
             }
         }
-        "projects" | "project-pushes" | "project-bots" | "project-offline" => {
+        "projects" | "project-pushes" | "project-bots" | "project-offline" | "project-limited" => {
             use smooth_core::watch::{Event, Filter, Kind, Push};
             st.cfg.feeds.project_watch = true;
             st.projects.account = st.cfg.feeds.github.clone();
@@ -254,6 +254,9 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 _ => Filter::All,
             };
             st.projects_failed = name == "project-offline";
+            if name == "project-limited" {
+                st.projects_retry = Some(os::util::now() + 610);
+            }
             What::Widget(Island::Github)
         }
         "calendar" => What::Calendar,

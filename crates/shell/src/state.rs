@@ -743,6 +743,7 @@ pub struct State {
     pub projects_busy: bool,
     pub projects_failed: bool,
     pub projects_attempt: i64,
+    pub projects_retry: Option<i64>,
     pub update: Update,
     /// A small picture of the desktop of each screen.
     pub desktops: std::collections::HashMap<isize, Rc<Bitmap>>,
@@ -949,6 +950,7 @@ impl State {
             projects_busy: false,
             projects_failed: false,
             projects_attempt: 0,
+            projects_retry: None,
             update: Update::default(),
             desktops: Default::default(),
             desks: Default::default(),
