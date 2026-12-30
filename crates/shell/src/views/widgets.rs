@@ -13,6 +13,8 @@ use smooth_platform::stats::{By, Gpu};
 use smooth_platform::wins::Win;
 
 const PAD: f32 = 18.0;
+// The live graph needs room for its labels as well as the trace.
+const NETWORK_WITH_GRAPH: f32 = 412.0;
 const TOP: usize = 6;
 const TRANSPORT: f32 = 44.0;
 /// One window among those of an app.
@@ -31,6 +33,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
     let max = ctx.h - 90.0;
     match w {
         What::Weather => (400.0, WEATHER + forecast(st, max) as f32 * FORECAST),
+        What::Widget(Island::Network) if max >= NETWORK_WITH_GRAPH => (398.0f32.min(ctx.w - 24.0), 488.0f32.min(max)),
         What::Windows(id) => {
             let n = st.windows_on(id, ctx.monitor).len().max(1);
             let most = abreast(st, ctx);
@@ -40,7 +43,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Widget(i) => match i {
             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Gpu => (340.0, (PAD * 2.0 + 30.0 + 92.0 + CARD + st.stats.gpus.len().saturating_sub(1) as f32 * LINE + 34.0 + TOP as f32 * 38.0).min(max)),
-            Island::Network => (398.0, 488.0f32.min(max)),
+            Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) }).min(max)),
             Island::Github => (400.0, 260.0),
@@ -121,7 +124,16 @@ pub fn draw(ui: &mut Ui, w: &What) {
             let bar = &st.cfg.bar;
             let name = if bar.adapter.is_empty() { &st.net.name } else { &st.stats.adapter };
             meter_title(ui, &mut a, tr("Network"), if name.is_empty() { tr("Not connected") } else { name });
-            let r = a.cut_top((a.h - 286.0).max(0.0));
+            if ui.p.area().h < NETWORK_WITH_GRAPH {
+                // Keep live rates visible even when the graph would be too short.
+                for (mut cell, (glyph, rate, ink)) in a.cut_top(28.0).columns(2, 10.0).into_iter().zip([(g::DOWN, st.stats.down, c.accent), (g::UP, st.stats.up, c.good)]) {
+                    ui.p.icon(glyph, cell.cut_left(20.0), 13.0, ink);
+                    ui.text(&speed(bar, rate), cell, 13.0, 600, c.text);
+                }
+                a.cut_top(6.0);
+                return speed_card(ui, a);
+            }
+            let r = a.cut_top(a.h - 286.0);
             a.cut_top(12.0);
             ui.card(r);
             let peak = st.traffic.iter().flat_map(|t| [t.0, t.1]).fold(64.0 * 1024.0, f32::max);
@@ -257,11 +269,7 @@ fn speed_card(ui: &mut Ui, r: Rect) {
     ui.card(r);
     let mut a = r.inset(14.0, 13.0);
     let mut h = a.cut_top(24.0);
-    ui.p.icon(g::SPEED, h.cut_left(18.0), 15.0, c.accent);
-    h.cut_left(6.0);
     let heading = tr("Speed test");
-    let w = (ui.p.measure(heading, 14.0, 600) + 6.0).min(h.w * 0.46);
-    ui.text(heading, h.cut_left(w), 14.0, 600, c.text);
     let info = if test.stopping() {
         tr("Cancelling…").into()
     } else if test.running() {
@@ -292,6 +300,14 @@ fn speed_card(ui: &mut Ui, r: Rect) {
         "Cloudflare  ·  ≤ 30 MB".into()
     };
     let warn = test.error.is_some_and(|e| e != Problem::Cancelled);
+    let need = ui.p.measure(heading, 14.0, 600) + 6.0;
+    let status = ui.p.measure(&info, 11.5, 500) + 4.0;
+    if need + status + 24.0 <= h.w {
+        ui.p.icon(g::SPEED, h.cut_left(18.0), 15.0, c.accent);
+        h.cut_left(6.0);
+    }
+    let label = need.min((h.w - status).max(h.w * 0.4));
+    ui.text(heading, h.cut_left(label), if label < need { 12.0 } else { 14.0 }, 600, c.text);
     ui.right(&info, h, 11.5, 500, if warn { c.warn } else { c.dim });
     let button = a.cut_bottom(37.0);
     let track = a.cut_bottom(13.0).inset(1.0, 4.5);
@@ -302,8 +318,17 @@ fn speed_card(ui: &mut Ui, r: Rect) {
     a.cut_top(10.0);
     let metrics = [(tr("Download"), m.download, "Mbps", c.accent), (tr("Upload"), m.upload, "Mbps", c.good), (tr("Latency"), m.latency, "ms", c.text), (tr("Jitter"), m.jitter, "ms", c.text)];
     let mut detail = vec![info];
+    if r.w < 320.0 {
+        a = a.inset(-6.0, 0.0);
+    }
     for (mut col, (label, value, unit, ink)) in a.columns(4, 4.0).into_iter().zip(metrics) {
-        let label_size = if ui.p.measure(label, 12.0, 500) > col.w { 10.0 } else { 12.0 };
+        let label_size = if ui.p.measure(label, 10.0, 500) > col.w {
+            9.0
+        } else if ui.p.measure(label, 12.0, 500) > col.w {
+            10.0
+        } else {
+            12.0
+        };
         ui.center(label, col.cut_top(19.0), label_size, 500, c.dim);
         let number = speed_number(value);
         let size = if ui.p.measure(&number, 19.0, 600) > col.w { 15.0 } else { 19.0 };
@@ -972,6 +997,21 @@ mod tests {
         st
     }
 
+    #[test]
+    fn network_test_stays_inside_the_panel_on_short_screens() {
+        let st = example();
+        let easel = Easel::new();
+        let panel = What::Widget(Island::Network);
+        for h in [390.0, 410.0, NETWORK_WITH_GRAPH + 90.0, 1080.0] {
+            let ctx = Ctx { apps: 10, monitor: 1, w: 1024.0, h };
+            let bounds = size(&st, ctx, &panel);
+            assert!(bounds.1 <= h - 90.0);
+            let view = easel.draw(&st, ctx, bounds, |ui| draw(ui, &panel));
+            let button = view.spots.iter().find(|s| matches!(s.act, Act::TestSpeed)).unwrap();
+            assert!(button.r.h >= 36.0 && button.r.bottom() <= bounds.1 - PAD);
+            assert!(button.detail.contains("Cloudflare"));
+        }
+    }
     #[test]
     fn shared_executable_does_not_target_another_profile() {
         let mut st = example();
